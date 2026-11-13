@@ -37,3 +37,4 @@ educore/
 │   └── proxy.ts             # Next.js Edge Middleware for route protection
 ├── .env.example             # Environment variable template
 └── postcss.config.mjs       # Tailwind PostCSS configurations
+Update for Vercel Keys
