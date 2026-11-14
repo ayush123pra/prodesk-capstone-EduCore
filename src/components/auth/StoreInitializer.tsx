@@ -1,13 +1,14 @@
 'use client'
 
-import { useRef } from 'react'
+import { useState } from 'react'
 import { useUserStore } from '@/store/userStore'
+import type { User } from '@supabase/supabase-js'
 
-export default function StoreInitializer({ user }: { user: any }) {
-  const initialized = useRef(false)
-  if (!initialized.current) {
+export default function StoreInitializer({ user }: { user: User | null }) {
+  useState(() => {
     useUserStore.setState({ user })
-    initialized.current = true
-  }
+    return true
+  })
+  
   return null
 }

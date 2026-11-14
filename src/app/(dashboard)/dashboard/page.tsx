@@ -10,12 +10,15 @@ export default function DashboardPage() {
   // Prevent hydration errors before state loads
   if (!user) return null;
 
+  // Extract full name safely from Supabase user metadata
+  const fullName = user.user_metadata?.full_name || "Student";
+
   return (
     <div className="space-y-6">
       {/* Dynamic Welcome Header */}
       <div className="flex flex-col justify-center">
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
-          Welcome back, {user.fullName}!
+          Welcome back, {fullName}!
         </h1>
         <div className="mt-1 flex items-center gap-3 text-sm text-gray-500 dark:text-gray-400">
           <span>{user.email}</span>

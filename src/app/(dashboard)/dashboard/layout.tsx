@@ -1,4 +1,4 @@
- import Link from "next/link";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { BookOpen, LayoutDashboard, Library, Settings } from "lucide-react";
 import { LogoutButton } from "@/components/auth/LogoutButton";
@@ -13,18 +13,15 @@ export default async function DashboardLayout({ children }: { children: React.Re
     redirect("/login");
   }
 
-  const userData = {
-    id: user.id,
-    email: user.email || "",
-    fullName: user.user_metadata?.full_name || "Student User",
-    role: "student",
-  };
-
-  const initials = userData.fullName.substring(0, 2).toUpperCase();
+  // UI ke liye variables alag se nikal liye hain
+  const fullName = user.user_metadata?.full_name || "Student User";
+  const email = user.email || "";
+  const initials = fullName.substring(0, 2).toUpperCase();
 
   return (
     <div className="flex h-screen bg-gray-50 dark:bg-gray-900">
-      <StoreInitializer user={userData} />
+      {/* Yahan hum custom object ki jagah original Supabase user bhej rahe hain */}
+      <StoreInitializer user={user} />
       
       <aside className="w-64 border-r bg-white dark:bg-gray-950 dark:border-gray-800 flex flex-col">
         <div className="p-6 flex items-center gap-2 text-blue-600 border-b dark:border-gray-800">
@@ -56,8 +53,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
         <header className="h-16 border-b bg-white dark:bg-gray-950 dark:border-gray-800 flex items-center justify-end px-8">
           <div className="flex items-center gap-3">
             <div className="text-sm text-right">
-              <p className="font-medium text-gray-900 dark:text-white">{userData.fullName}</p>
-              <p className="text-xs text-gray-500">{userData.email}</p>
+              <p className="font-medium text-gray-900 dark:text-white">{fullName}</p>
+              <p className="text-xs text-gray-500">{email}</p>
             </div>
             <div className="w-10 h-10 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center font-bold">
               {initials}
