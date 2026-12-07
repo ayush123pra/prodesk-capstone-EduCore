@@ -6,21 +6,37 @@ import { BookOpen, AlertCircle, CheckCircle2 } from "lucide-react";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { createClient } from "@/lib/supabase/client";
+import type { UserRole } from "@/types/database";
+
+interface RegisterFormState {
+  name: string;
+  email: string;
+  role: UserRole;
+  password: string;
+  confirmPassword: string;
+}
 
 export default function RegisterPage() {
-  const [formData, setFormData] = useState({
+  const [formData, setFormData] = useState<RegisterFormState>({
     name: "",
     email: "",
+    role: "student",
     password: "",
     confirmPassword: "",
   });
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+  const [hasActiveSession, setHasActiveSession] = useState(false);
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setFormData({ ...formData, [e.target.id]: e.target.value });
-    // Clear errors when the user starts typing again
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const { id, value } = e.target;
+    setFormData((prev) => ({ ...prev, [id]: value }));
+    if (error) setError(null);
+  };
+
+  const handleRoleChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    setFormData((prev) => ({ ...prev, role: e.target.value as UserRole }));
     if (error) setError(null);
   };
 
@@ -28,14 +44,22 @@ export default function RegisterPage() {
     e.preventDefault();
     setError(null);
 
+    const trimmedName = formData.name.trim();
+    const normalizedEmail = formData.email.trim().toLowerCase();
+
     // 1. Client-Side Validation
-    if (!formData.name || !formData.email || !formData.password || !formData.confirmPassword) {
+    if (
+      !trimmedName ||
+      !normalizedEmail ||
+      !formData.password ||
+      !formData.confirmPassword
+    ) {
       setError("All fields are required.");
       return;
     }
-    
+
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(formData.email)) {
+    if (!emailRegex.test(normalizedEmail)) {
       setError("Please enter a valid email address.");
       return;
     }
@@ -55,14 +79,15 @@ export default function RegisterPage() {
     try {
       // 2. Initialize Supabase Browser Client
       const supabase = createClient();
-      
-      // 3. Register user with Supabase Auth
+
+      // 3. Register user with Supabase Auth & persist role metadata
       const { data, error: signUpError } = await supabase.auth.signUp({
-        email: formData.email,
+        email: normalizedEmail,
         password: formData.password,
         options: {
           data: {
-            full_name: formData.name, // Saving extra metadata
+            full_name: trimmedName,
+            role: formData.role,
           },
         },
       });
@@ -72,14 +97,14 @@ export default function RegisterPage() {
         return;
       }
 
-      // Supabase returns an empty identities array if the email is already registered 
-      // (when email confirmations are enabled) to prevent email enumeration attacks.
       if (data?.user?.identities && data.user.identities.length === 0) {
         setError("An account with this email address already exists.");
         return;
       }
 
-      // 4. Show success UI
+      // 4. Detect whether Supabase created an immediate session (Confirm Email OFF)
+      setHasActiveSession(Boolean(data?.session));
+      setFormData((prev) => ({ ...prev, email: normalizedEmail }));
       setIsSuccess(true);
     } catch {
       setError("An unexpected error occurred. Please try again.");
@@ -91,16 +116,33 @@ export default function RegisterPage() {
   // Success Screen
   if (isSuccess) {
     return (
-      <div className="flex items-center justify-center min-h-screen p-4 bg-gray-50 dark:bg-gray-900">
-        <div className="w-full max-w-md p-8 space-y-6 text-center bg-white rounded-xl shadow-lg dark:bg-gray-950 dark:border dark:border-gray-800">
-          <CheckCircle2 className="w-16 h-16 mx-auto text-green-500" />
-          <h1 className="text-2xl font-bold tracking-tight">Registration Successful!</h1>
+      <div className="flex min-h-screen items-center justify-center bg-gray-50 p-4 dark:bg-gray-900">
+        <div className="w-full max-w-md space-y-6 rounded-xl bg-white p-8 text-center shadow-lg dark:border dark:border-gray-800 dark:bg-gray-950">
+          <CheckCircle2 className="mx-auto h-16 w-16 text-green-500" />
+          <h1 className="text-2xl font-bold tracking-tight">
+            Registration Successful!
+          </h1>
           <p className="text-gray-500 dark:text-gray-400">
-            We have sent a verification link to <span className="font-medium text-gray-900 dark:text-white">{formData.email}</span>. 
-            Please check your inbox to activate your account.
+            Account created as{" "}
+            <span className="font-semibold capitalize text-blue-600 dark:text-blue-400">
+              {formData.role}
+            </span>{" "}
+            for{" "}
+            <span className="font-medium text-gray-900 dark:text-white">
+              {formData.email}
+            </span>
+            .{" "}
+            {hasActiveSession
+              ? "Your session is active and ready to use."
+              : "Please check your inbox to verify your email, then log in."}
           </p>
-          <Link href="/login" className="block w-full">
-            <Button variant="primary" className="w-full mt-4">Go to Login</Button>
+          <Link
+            href={hasActiveSession ? "/dashboard" : "/login"}
+            className="block w-full"
+          >
+            <Button variant="primary" className="mt-4 w-full">
+              {hasActiveSession ? "Go to Dashboard" : "Go to Login"}
+            </Button>
           </Link>
         </div>
       </div>
@@ -109,61 +151,88 @@ export default function RegisterPage() {
 
   // Registration Form Screen
   return (
-    <div className="flex items-center justify-center min-h-screen p-4 bg-gray-50 dark:bg-gray-900">
-      <div className="w-full max-w-md p-8 space-y-6 bg-white rounded-xl shadow-lg dark:bg-gray-950 dark:border dark:border-gray-800">
+    <div className="flex min-h-screen items-center justify-center bg-gray-50 p-4 dark:bg-gray-900">
+      <div className="w-full max-w-md space-y-6 rounded-xl bg-white p-8 shadow-lg dark:border dark:border-gray-800 dark:bg-gray-950">
         <div className="flex flex-col items-center space-y-2">
-          <BookOpen className="w-10 h-10 text-blue-600" />
-          <h1 className="text-2xl font-bold tracking-tight">Create an account</h1>
-          <p className="text-sm text-gray-500 dark:text-gray-400">Join EduCore to start your learning journey</p>
+          <BookOpen className="h-10 w-10 text-blue-600" />
+          <h1 className="text-2xl font-bold tracking-tight">
+            Create an account
+          </h1>
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            Join EduCore to start your learning journey
+          </p>
         </div>
 
         {error && (
-          <div className="flex items-center p-3 space-x-2 text-sm text-red-600 bg-red-50 border border-red-200 rounded-md dark:bg-red-950/50 dark:border-red-900 dark:text-red-400">
-            <AlertCircle className="w-4 h-4 shrink-0" />
+          <div className="flex items-center space-x-2 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-600 dark:border-red-900 dark:bg-red-950/50 dark:text-red-400">
+            <AlertCircle className="h-4 w-4 shrink-0" />
             <p>{error}</p>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <Input 
-            id="name" 
-            type="text" 
-            label="Full Name" 
+        <form onSubmit={handleSubmit} noValidate className="space-y-4">
+          <Input
+            id="name"
+            type="text"
+            label="Full Name"
             placeholder="e.g. John Doe"
             value={formData.name}
-            onChange={handleChange}
+            onChange={handleInputChange}
             disabled={isLoading}
-            required 
+            required
           />
-          <Input 
-            id="email" 
-            type="email" 
-            label="Email Address" 
-            placeholder="student@gecbhojpur.ac.in" 
+          <Input
+            id="email"
+            type="email"
+            label="Email Address"
+            placeholder="student@gecbhojpur.ac.in"
             value={formData.email}
-            onChange={handleChange}
+            onChange={handleInputChange}
             disabled={isLoading}
-            required 
+            required
           />
-          <Input 
-            id="password" 
-            type="password" 
-            label="Password" 
-            placeholder="Create a password (min 6 characters)" 
+
+          {/* Role Selection Dropdown */}
+          <div className="space-y-1">
+            <label
+              htmlFor="role"
+              className="block text-sm font-medium text-gray-700 dark:text-gray-300"
+            >
+              Account Role
+            </label>
+            <select
+              id="role"
+              value={formData.role}
+              onChange={handleRoleChange}
+              disabled={isLoading}
+              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-500/20 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
+            >
+              <option value="student">Student (Browse & Enroll)</option>
+              <option value="instructor">
+                Instructor (Create & Manage Courses)
+              </option>
+            </select>
+          </div>
+
+          <Input
+            id="password"
+            type="password"
+            label="Password"
+            placeholder="Create a password (min 6 characters)"
             value={formData.password}
-            onChange={handleChange}
+            onChange={handleInputChange}
             disabled={isLoading}
-            required 
+            required
           />
-          <Input 
-            id="confirmPassword" 
-            type="password" 
-            label="Confirm Password" 
-            placeholder="Confirm your password" 
+          <Input
+            id="confirmPassword"
+            type="password"
+            label="Confirm Password"
+            placeholder="Confirm your password"
             value={formData.confirmPassword}
-            onChange={handleChange}
+            onChange={handleInputChange}
             disabled={isLoading}
-            required 
+            required
           />
 
           <Button type="submit" className="w-full" isLoading={isLoading}>
@@ -172,8 +241,13 @@ export default function RegisterPage() {
         </form>
 
         <div className="text-center text-sm">
-          <span className="text-gray-500 dark:text-gray-400">Already have an account? </span>
-          <Link href="/login" className="font-medium text-blue-600 hover:underline">
+          <span className="text-gray-500 dark:text-gray-400">
+            Already have an account?{" "}
+          </span>
+          <Link
+            href="/login"
+            className="font-medium text-blue-600 hover:underline"
+          >
             Log in
           </Link>
         </div>
