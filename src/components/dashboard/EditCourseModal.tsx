@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import { updateCourse } from '@/services/courses';
 import type {
   Course,
@@ -79,7 +80,6 @@ export default function EditCourseModal({
   const [validationError, setValidationError] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
 
-  // Allow closing with Escape key when idle
   useEffect(() => {
     if (!course) return;
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -142,12 +142,15 @@ export default function EditCourseModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
+
     setValidationError(null);
     setServerError(null);
 
     const clientError = validateForm();
     if (clientError) {
       setValidationError(clientError);
+      toast.warning(clientError);
       return;
     }
 
@@ -157,9 +160,12 @@ export default function EditCourseModal({
       onCourseUpdated(updated);
       onClose();
     } catch (err) {
-      setServerError(
-        err instanceof Error ? err.message : 'Unexpected error updating course.'
-      );
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Unexpected error updating course.';
+      setServerError(msg);
+      toast.error(msg);
     } finally {
       setSubmitting(false);
     }
@@ -176,11 +182,11 @@ export default function EditCourseModal({
       }}
     >
       <div
-        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-gray-200 bg-white p-6 shadow-2xl dark:border-gray-800 dark:bg-gray-950"
+        className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-gray-200 bg-white p-4 shadow-2xl dark:border-gray-800 dark:bg-gray-950 sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-5 flex items-start justify-between gap-4">
-          <div>
+          <div className="min-w-0">
             <h2
               id="edit-course-modal-title"
               className="text-lg font-semibold text-gray-900 dark:text-white"
@@ -189,7 +195,7 @@ export default function EditCourseModal({
             </h2>
             <p className="text-xs text-gray-500 dark:text-gray-400">
               Update course fields in Supabase PostgreSQL (ID:{' '}
-              <span className="font-mono">{course.id}</span>)
+              <span className="break-all font-mono">{course.id}</span>)
             </p>
           </div>
           <button
@@ -197,7 +203,7 @@ export default function EditCourseModal({
             onClick={onClose}
             disabled={submitting}
             aria-label="Close modal"
-            className="rounded-lg p-1.5 text-gray-500 transition hover:bg-gray-100 disabled:opacity-50 dark:text-gray-400 dark:hover:bg-gray-800"
+            className="shrink-0 rounded-lg p-1.5 text-gray-500 transition hover:bg-gray-100 disabled:opacity-50 dark:text-gray-400 dark:hover:bg-gray-800"
           >
             <X className="h-5 w-5" />
           </button>
@@ -209,7 +215,7 @@ export default function EditCourseModal({
             className="mb-4 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300"
           >
             <AlertCircle className="h-4 w-4 shrink-0" />
-            <span>{validationError}</span>
+            <span className="break-words">{validationError}</span>
           </div>
         )}
 
@@ -219,7 +225,7 @@ export default function EditCourseModal({
             className="mb-4 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
           >
             <AlertCircle className="h-4 w-4 shrink-0" />
-            <span>{serverError}</span>
+            <span className="break-words">{serverError}</span>
           </div>
         )}
 
@@ -327,7 +333,10 @@ export default function EditCourseModal({
                 value={formData.total_lessons}
                 onChange={(e) => {
                   const parsed = parseInt(e.target.value, 10);
-                  updateField('total_lessons', Number.isNaN(parsed) ? 0 : parsed);
+                  updateField(
+                    'total_lessons',
+                    Number.isNaN(parsed) ? 0 : parsed
+                  );
                 }}
                 className="w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none disabled:opacity-50 dark:border-gray-700 dark:text-white"
               />
@@ -372,19 +381,19 @@ export default function EditCourseModal({
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
+          <div className="flex flex-col-reverse gap-2 border-t border-gray-100 pt-4 dark:border-gray-800 sm:flex-row sm:justify-end">
             <button
               type="button"
               onClick={onClose}
               disabled={submitting}
-              className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+              className="w-full justify-center rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800 sm:w-auto"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
             >
               {submitting ? (
                 <>

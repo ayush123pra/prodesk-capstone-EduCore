@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { toast } from "sonner";
 import { BookOpen, AlertCircle, CheckCircle2 } from "lucide-react";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
@@ -42,45 +43,52 @@ export default function RegisterPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLoading) return;
+
     setError(null);
 
     const trimmedName = formData.name.trim();
     const normalizedEmail = formData.email.trim().toLowerCase();
 
-    // 1. Client-Side Validation
     if (
       !trimmedName ||
       !normalizedEmail ||
       !formData.password ||
       !formData.confirmPassword
     ) {
-      setError("All fields are required.");
+      const msg = "All fields are required.";
+      setError(msg);
+      toast.warning(msg);
       return;
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(normalizedEmail)) {
-      setError("Please enter a valid email address.");
+      const msg = "Please enter a valid email address.";
+      setError(msg);
+      toast.warning(msg);
       return;
     }
 
     if (formData.password.length < 6) {
-      setError("Password must be at least 6 characters long.");
+      const msg = "Password must be at least 6 characters long.";
+      setError(msg);
+      toast.warning(msg);
       return;
     }
 
     if (formData.password !== formData.confirmPassword) {
-      setError("Passwords do not match.");
+      const msg = "Passwords do not match.";
+      setError(msg);
+      toast.warning(msg);
       return;
     }
 
     setIsLoading(true);
 
     try {
-      // 2. Initialize Supabase Browser Client
       const supabase = createClient();
 
-      // 3. Register user with Supabase Auth & persist role metadata
       const { data, error: signUpError } = await supabase.auth.signUp({
         email: normalizedEmail,
         password: formData.password,
@@ -94,30 +102,34 @@ export default function RegisterPage() {
 
       if (signUpError) {
         setError(signUpError.message);
+        toast.error(signUpError.message);
         return;
       }
 
       if (data?.user?.identities && data.user.identities.length === 0) {
-        setError("An account with this email address already exists.");
+        const msg = "An account with this email address already exists.";
+        setError(msg);
+        toast.error(msg);
         return;
       }
 
-      // 4. Detect whether Supabase created an immediate session (Confirm Email OFF)
       setHasActiveSession(Boolean(data?.session));
       setFormData((prev) => ({ ...prev, email: normalizedEmail }));
       setIsSuccess(true);
+      toast.success("Account created successfully!");
     } catch {
-      setError("An unexpected error occurred. Please try again.");
+      const msg = "An unexpected error occurred. Please try again.";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setIsLoading(false);
     }
   };
 
-  // Success Screen
   if (isSuccess) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-gray-50 p-4 dark:bg-gray-900">
-        <div className="w-full max-w-md space-y-6 rounded-xl bg-white p-8 text-center shadow-lg dark:border dark:border-gray-800 dark:bg-gray-950">
+        <div className="w-full max-w-md space-y-6 rounded-xl bg-white p-5 text-center shadow-lg dark:border dark:border-gray-800 dark:bg-gray-950 sm:p-8">
           <CheckCircle2 className="mx-auto h-16 w-16 text-green-500" />
           <h1 className="text-2xl font-bold tracking-tight">
             Registration Successful!
@@ -128,7 +140,7 @@ export default function RegisterPage() {
               {formData.role}
             </span>{" "}
             for{" "}
-            <span className="font-medium text-gray-900 dark:text-white">
+            <span className="break-all font-medium text-gray-900 dark:text-white">
               {formData.email}
             </span>
             .{" "}
@@ -149,11 +161,10 @@ export default function RegisterPage() {
     );
   }
 
-  // Registration Form Screen
   return (
     <div className="flex min-h-screen items-center justify-center bg-gray-50 p-4 dark:bg-gray-900">
-      <div className="w-full max-w-md space-y-6 rounded-xl bg-white p-8 shadow-lg dark:border dark:border-gray-800 dark:bg-gray-950">
-        <div className="flex flex-col items-center space-y-2">
+      <div className="w-full max-w-md space-y-6 rounded-xl bg-white p-5 shadow-lg dark:border dark:border-gray-800 dark:bg-gray-950 sm:p-8">
+        <div className="flex flex-col items-center space-y-2 text-center">
           <BookOpen className="h-10 w-10 text-blue-600" />
           <h1 className="text-2xl font-bold tracking-tight">
             Create an account
@@ -192,7 +203,6 @@ export default function RegisterPage() {
             required
           />
 
-          {/* Role Selection Dropdown */}
           <div className="space-y-1">
             <label
               htmlFor="role"
@@ -235,7 +245,12 @@ export default function RegisterPage() {
             required
           />
 
-          <Button type="submit" className="w-full" isLoading={isLoading}>
+          <Button
+            type="submit"
+            className="w-full"
+            isLoading={isLoading}
+            disabled={isLoading}
+          >
             {isLoading ? "Creating account..." : "Register"}
           </Button>
         </form>

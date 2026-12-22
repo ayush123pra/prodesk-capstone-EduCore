@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import { updateEnrollmentProgress } from '@/services/courses';
 import type { Enrollment } from '@/types/database';
 import { AlertCircle, Loader2, Save, X } from 'lucide-react';
@@ -46,6 +47,8 @@ export default function EditEnrollmentModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting) return;
+
     setValidationError(null);
     setServerError(null);
 
@@ -54,9 +57,9 @@ export default function EditEnrollmentModal({
       completedLessons < 0 ||
       completedLessons > totalLessons
     ) {
-      setValidationError(
-        `Completed lessons must be a whole number between 0 and ${totalLessons}.`
-      );
+      const msg = `Completed lessons must be a whole number between 0 and ${totalLessons}.`;
+      setValidationError(msg);
+      toast.warning(msg);
       return;
     }
 
@@ -69,11 +72,12 @@ export default function EditEnrollmentModal({
       onEnrollmentUpdated(updated);
       onClose();
     } catch (err) {
-      setServerError(
+      const msg =
         err instanceof Error
           ? err.message
-          : 'Unexpected error updating enrollment progress.'
-      );
+          : 'Unexpected error updating enrollment progress.';
+      setServerError(msg);
+      toast.error(msg);
     } finally {
       setSubmitting(false);
     }
@@ -90,18 +94,18 @@ export default function EditEnrollmentModal({
       }}
     >
       <div
-        className="w-full max-w-md rounded-xl border border-gray-200 bg-white p-6 shadow-2xl dark:border-gray-800 dark:bg-gray-950"
+        className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl border border-gray-200 bg-white p-4 shadow-2xl dark:border-gray-800 dark:bg-gray-950 sm:p-6"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-start justify-between gap-4">
-          <div>
+          <div className="min-w-0">
             <h2
               id="edit-enrollment-modal-title"
               className="text-lg font-semibold text-gray-900 dark:text-white"
             >
               Update Learning Progress
             </h2>
-            <p className="text-xs text-gray-500 dark:text-gray-400">
+            <p className="break-words text-xs text-gray-500 dark:text-gray-400">
               {enrollment.courses?.title ?? 'Enrolled Course'}
             </p>
           </div>
@@ -110,7 +114,7 @@ export default function EditEnrollmentModal({
             onClick={onClose}
             disabled={submitting}
             aria-label="Close modal"
-            className="rounded-lg p-1.5 text-gray-500 transition hover:bg-gray-100 disabled:opacity-50 dark:text-gray-400 dark:hover:bg-gray-800"
+            className="shrink-0 rounded-lg p-1.5 text-gray-500 transition hover:bg-gray-100 disabled:opacity-50 dark:text-gray-400 dark:hover:bg-gray-800"
           >
             <X className="h-5 w-5" />
           </button>
@@ -122,7 +126,7 @@ export default function EditEnrollmentModal({
             className="mb-4 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2.5 text-sm text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300"
           >
             <AlertCircle className="h-4 w-4 shrink-0" />
-            <span>{validationError}</span>
+            <span className="break-words">{validationError}</span>
           </div>
         )}
 
@@ -132,7 +136,7 @@ export default function EditEnrollmentModal({
             className="mb-4 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
           >
             <AlertCircle className="h-4 w-4 shrink-0" />
-            <span>{serverError}</span>
+            <span className="break-words">{serverError}</span>
           </div>
         )}
 
@@ -142,7 +146,7 @@ export default function EditEnrollmentModal({
               htmlFor="completed-lessons"
               className="mb-1 block text-xs font-medium text-gray-700 dark:text-gray-300"
             >
-              Completed Lessons (0 – {totalLessons})
+              Completed Lessons (0 &ndash; {totalLessons})
             </label>
             <input
               id="completed-lessons"
@@ -163,7 +167,7 @@ export default function EditEnrollmentModal({
           </div>
 
           <div className="rounded-lg border border-gray-100 bg-gray-50 p-3 dark:border-gray-800 dark:bg-gray-900">
-            <div className="mb-1.5 flex items-center justify-between text-xs">
+            <div className="mb-1.5 flex items-center justify-between gap-2 text-xs">
               <span className="text-gray-600 dark:text-gray-400">
                 Computed Progress
               </span>
@@ -179,19 +183,19 @@ export default function EditEnrollmentModal({
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 border-t border-gray-100 pt-4 dark:border-gray-800">
+          <div className="flex flex-col-reverse gap-2 border-t border-gray-100 pt-4 dark:border-gray-800 sm:flex-row sm:justify-end">
             <button
               type="button"
               onClick={onClose}
               disabled={submitting}
-              className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800"
+              className="w-full justify-center rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800 sm:w-auto"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-700 disabled:opacity-50"
+              className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
             >
               {submitting ? (
                 <>

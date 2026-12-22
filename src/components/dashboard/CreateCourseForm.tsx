@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import { toast } from 'sonner';
 import { createCourse } from '@/services/courses';
 import type {
   Course,
@@ -10,10 +11,12 @@ import type {
 } from '@/types/database';
 import {
   PlusCircle,
-  CheckCircle2,
   AlertCircle,
   Loader2,
   Image as ImageIcon,
+  Sparkles,
+  Check,
+  X,
 } from 'lucide-react';
 
 interface CreateCourseFormProps {
@@ -46,7 +49,11 @@ export default function CreateCourseForm({
   const [submitting, setSubmitting] = useState(false);
   const [validationError, setValidationError] = useState<string | null>(null);
   const [serverError, setServerError] = useState<string | null>(null);
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  // Gemini AI Description Improvement State
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [aiSuggestion, setAiSuggestion] = useState<string | null>(null);
 
   const updateField = <K extends keyof CreateCourseInput>(
     field: K,
@@ -55,7 +62,77 @@ export default function CreateCourseForm({
     setFormData((prev) => ({ ...prev, [field]: value }));
     if (validationError) setValidationError(null);
     if (serverError) setServerError(null);
-    if (successMessage) setSuccessMessage(null);
+    if (field === 'description' && aiError) {
+      setAiError(null);
+    }
+  };
+
+  const handleImproveDescription = async () => {
+    if (aiLoading || submitting) return;
+
+    const currentDescription = (formData.description ?? '').trim();
+    setAiError(null);
+
+    if (!currentDescription) {
+      const msg =
+        'Please enter a draft course description before clicking "Improve with AI".';
+      setAiError(msg);
+      toast.warning(msg);
+      return;
+    }
+
+    try {
+      setAiLoading(true);
+      const response = await fetch('/api/ai/improve-description', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          text: currentDescription,
+          title: formData.title,
+          category: formData.category,
+        }),
+      });
+
+      const payload = (await response.json().catch(() => ({}))) as {
+        improvedText?: string;
+        error?: string;
+      };
+
+      if (!response.ok || !payload.improvedText) {
+        const msg =
+          payload.error || 'Could not improve description. Please try again.';
+        setAiError(msg);
+        toast.error(msg);
+        return;
+      }
+
+      setAiSuggestion(payload.improvedText);
+      toast.success(
+        'AI suggestion generated! Review and click "Accept & Use" to apply.'
+      );
+    } catch {
+      const msg =
+        'Network error while contacting AI service. Check your connection and try again.';
+      setAiError(msg);
+      toast.error(msg);
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const handleAcceptSuggestion = () => {
+    if (!aiSuggestion) return;
+    setFormData((prev) => ({ ...prev, description: aiSuggestion }));
+    setAiSuggestion(null);
+    setAiError(null);
+    toast.success(
+      'Improved description applied. You can edit it before saving.'
+    );
+  };
+
+  const handleDiscardSuggestion = () => {
+    setAiSuggestion(null);
+    toast.info('AI suggestion discarded.');
   };
 
   const validateForm = (): string | null => {
@@ -94,13 +171,15 @@ export default function CreateCourseForm({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submitting || aiLoading) return;
+
     setValidationError(null);
     setServerError(null);
-    setSuccessMessage(null);
 
     const clientError = validateForm();
     if (clientError) {
       setValidationError(clientError);
+      toast.warning(clientError);
       return;
     }
 
@@ -108,14 +187,14 @@ export default function CreateCourseForm({
       setSubmitting(true);
       const savedCourse = await createCourse(formData);
       onCourseCreated(savedCourse);
-      setSuccessMessage(
-        `Course "${savedCourse.title}" saved to Supabase (${savedCourse.status}).`
-      );
       setFormData(INITIAL_STATE);
+      setAiSuggestion(null);
+      setAiError(null);
     } catch (err) {
-      setServerError(
-        err instanceof Error ? err.message : 'Unexpected error saving course.'
-      );
+      const msg =
+        err instanceof Error ? err.message : 'Unexpected error saving course.';
+      setServerError(msg);
+      toast.error(msg);
     } finally {
       setSubmitting(false);
     }
@@ -125,7 +204,7 @@ export default function CreateCourseForm({
     <form
       onSubmit={handleSubmit}
       noValidate
-      className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-gray-950"
+      className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-950 sm:p-6"
     >
       <div className="mb-5">
         <h2 className="text-lg font-semibold text-gray-900 dark:text-white">
@@ -142,7 +221,7 @@ export default function CreateCourseForm({
           className="mb-4 flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-300"
         >
           <AlertCircle className="h-4 w-4 shrink-0" />
-          <span>{validationError}</span>
+          <span className="break-words">{validationError}</span>
         </div>
       )}
 
@@ -152,17 +231,7 @@ export default function CreateCourseForm({
           className="mb-4 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
         >
           <AlertCircle className="h-4 w-4 shrink-0" />
-          <span>{serverError}</span>
-        </div>
-      )}
-
-      {successMessage && (
-        <div
-          role="status"
-          className="mb-4 flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-700 dark:border-emerald-900/60 dark:bg-emerald-950/40 dark:text-emerald-300"
-        >
-          <CheckCircle2 className="h-4 w-4 shrink-0" />
-          <span>{successMessage}</span>
+          <span className="break-words">{serverError}</span>
         </div>
       )}
 
@@ -296,29 +365,90 @@ export default function CreateCourseForm({
         </div>
 
         <div className="md:col-span-2">
-          <label
-            htmlFor="course-description"
-            className="mb-1 block text-xs font-medium text-gray-700 dark:text-gray-300"
-          >
-            Course Description
-          </label>
+          <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+            <label
+              htmlFor="course-description"
+              className="block text-xs font-medium text-gray-700 dark:text-gray-300"
+            >
+              Course Description
+            </label>
+            <button
+              type="button"
+              onClick={handleImproveDescription}
+              disabled={aiLoading || submitting}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700 transition hover:bg-blue-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-blue-900/60 dark:bg-blue-950/50 dark:text-blue-300 dark:hover:bg-blue-900/60"
+            >
+              {aiLoading ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  Improving...
+                </>
+              ) : (
+                <>
+                  <Sparkles className="h-3.5 w-3.5" />
+                  Improve with AI
+                </>
+              )}
+            </button>
+          </div>
+
           <textarea
             id="course-description"
             rows={3}
-            disabled={submitting}
+            disabled={submitting || aiLoading}
             value={formData.description ?? ''}
             onChange={(e) => updateField('description', e.target.value)}
             placeholder="Describe what learners will build and master in this course..."
             className="w-full rounded-lg border border-gray-300 bg-transparent px-3 py-2 text-sm text-gray-900 focus:border-blue-500 focus:outline-none disabled:opacity-50 dark:border-gray-700 dark:text-white"
           />
+
+          {aiError && (
+            <div
+              role="alert"
+              className="mt-2 flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-300"
+            >
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span className="break-words">{aiError}</span>
+            </div>
+          )}
+
+          {aiSuggestion && (
+            <div className="mt-3 rounded-lg border border-blue-200 bg-blue-50/60 p-3.5 dark:border-blue-900/60 dark:bg-blue-950/30">
+              <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-blue-700 dark:text-blue-300">
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>AI-Improved Description</span>
+              </div>
+              <p className="whitespace-pre-wrap break-words text-sm text-gray-800 dark:text-gray-200">
+                {aiSuggestion}
+              </p>
+              <div className="mt-3 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+                <button
+                  type="button"
+                  onClick={handleDiscardSuggestion}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 transition hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300 dark:hover:bg-gray-800 sm:w-auto"
+                >
+                  <X className="h-3.5 w-3.5" />
+                  Discard
+                </button>
+                <button
+                  type="button"
+                  onClick={handleAcceptSuggestion}
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-blue-700 sm:w-auto"
+                >
+                  <Check className="h-3.5 w-3.5" />
+                  Accept &amp; Use
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
       <div className="mt-5 flex justify-end">
         <button
           type="submit"
-          disabled={submitting}
-          className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+          disabled={submitting || aiLoading}
+          className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
         >
           {submitting ? (
             <>
