@@ -279,7 +279,7 @@ export default function CourseCharts({
                     fill="#3b82f6"
                     radius={[6, 6, 0, 0]}
                     maxBarSize={48}
-                  />
+                    isAnimationActive={false}/>
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -336,6 +336,8 @@ export default function CourseCharts({
                     innerRadius="42%"
                     outerRadius="70%"
                     paddingAngle={3}
+                    isAnimationActive={false}
+
                   >
                     {completionBreakdown.map((entry) => (
                       <Cell
@@ -418,6 +420,8 @@ export default function CourseCharts({
                     strokeWidth={2.5}
                     dot={{ r: 4, fill: '#8b5cf6' }}
                     activeDot={{ r: 6 }}
+                    isAnimationActive={false}
+
                   />
                 </LineChart>
               </ResponsiveContainer>
