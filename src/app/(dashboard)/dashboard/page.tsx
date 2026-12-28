@@ -4,11 +4,45 @@ import { useEffect, useState, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { useUserStore } from '@/store/userStore';
-import CreateCourseForm from '@/components/dashboard/CreateCourseForm';
-import EditCourseModal from '@/components/dashboard/EditCourseModal';
-import EditEnrollmentModal from '@/components/dashboard/EditEnrollmentModal';
-import DeleteConfirmModal from '@/components/dashboard/DeleteConfirmModal';
-import CourseCharts from '@/components/dashboard/CourseCharts';
+import dynamic from 'next/dynamic';
+
+const CourseCharts = dynamic(
+  () => import('@/components/dashboard/CourseCharts'),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+        <div className="h-72 animate-pulse rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-gray-950" />
+        <div className="h-72 animate-pulse rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-gray-950" />
+      </div>
+    ),
+  }
+);
+
+const CreateCourseForm = dynamic(
+  () => import('@/components/dashboard/CreateCourseForm'),
+  {
+    loading: () => (
+      <div className="h-64 animate-pulse rounded-xl border border-gray-200 bg-white p-5 dark:border-gray-800 dark:bg-gray-950" />
+    ),
+  }
+);
+
+const EditCourseModal = dynamic(
+  () => import('@/components/dashboard/EditCourseModal'),
+  { ssr: false }
+);
+
+const EditEnrollmentModal = dynamic(
+  () => import('@/components/dashboard/EditEnrollmentModal'),
+  { ssr: false }
+);
+
+const DeleteConfirmModal = dynamic(
+  () => import('@/components/dashboard/DeleteConfirmModal'),
+  { ssr: false }
+);
+
 import { buildDashboardAnalytics } from '@/lib/analytics';
 import {
   getInstructorCourses,
@@ -105,7 +139,7 @@ export default function DashboardPage() {
   const [loadingData, setLoadingData] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [enrollingId, setEnrollingId] = useState<string | null>(null);
-  const [showForm, setShowForm] = useState(true);
+  const [showForm, setShowForm] = useState(false);
   const [failedThumbnails, setFailedThumbnails] = useState<
     Record<string, boolean>
   >({});
